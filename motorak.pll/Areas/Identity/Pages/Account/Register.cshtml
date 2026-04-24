@@ -1,0 +1,384 @@
+﻿@page
+@model RegisterModel
+@{
+    ViewData["Title"] = "Register";
+    Layout = "~/Views/Shared/_MotorakIndex.cshtml";
+}
+
+<style>
+    .auth-container {
+        min-height: 100vh;
+        background: var(--body-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem 0;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .auth-card {
+        background: var(--container-color);
+        border-radius: 1rem;
+        padding: 2rem;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        max-width: 500px;
+        width: 100%;
+        margin: 1rem;
+        position: relative;
+        z-index: 10;
+    }
+
+    .auth-title {
+        color: var(--title-color);
+        font-size: var(--h1-font-size);
+        text-align: center;
+        margin-bottom: 2rem;
+        font-weight: var(--font-semi-bold);
+    }
+
+    .auth-subtitle {
+        color: var(--text-color);
+        text-align: center;
+        margin-bottom: 2rem;
+        font-size: var(--normal-font-size);
+    }
+
+    .form-group {
+        position: relative;
+        margin-bottom: 1.5rem;
+    }
+
+    .form-floating {
+        position: relative;
+        margin-bottom: 1.5rem;
+    }
+
+    .form-control, .form-select {
+        width: 100%;
+        padding: 1rem;
+        background: var(--body-color);
+        border: 2px solid transparent;
+        border-radius: 0.5rem;
+        color: var(--title-color);
+        font-size: var(--normal-font-size);
+        transition: all 0.3s ease;
+    }
+
+        .form-control:focus, .form-select:focus {
+            outline: none;
+            border-color: var(--first-color);
+            box-shadow: 0 0 0 3px rgba(66, 133, 244, 0.1);
+        }
+
+    .form-label {
+        color: var(--text-color);
+        font-size: var(--small-font-size);
+        font-weight: var(--font-medium);
+        margin-bottom: 0.5rem;
+        display: block;
+    }
+
+    .form-floating .form-label {
+        position: absolute;
+        top: 1rem;
+        left: 1rem;
+        color: var(--text-color);
+        font-size: var(--normal-font-size);
+        transition: all 0.3s ease;
+        pointer-events: none;
+    }
+
+    .form-floating .form-control:focus + .form-label,
+    .form-floating .form-control:not(:placeholder-shown) + .form-label {
+        top: -0.5rem;
+        left: 0.75rem;
+        font-size: var(--small-font-size);
+        color: var(--first-color);
+        background: var(--container-color);
+        padding: 0 0.25rem;
+    }
+
+    .btn-auth {
+        width: 100%;
+        padding: 1rem;
+        background: var(--first-color);
+        color: var(--white-color);
+        border: none;
+        border-radius: 0.5rem;
+        font-size: var(--normal-font-size);
+        font-weight: var(--font-medium);
+        cursor: pointer;
+        transition: all 0.3s ease;
+        margin-bottom: 1.5rem;
+    }
+
+        .btn-auth:hover {
+            background: var(--first-color-alt);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(66, 133, 244, 0.3);
+        }
+
+    .text-danger {
+        color: #ff4757;
+        font-size: var(--small-font-size);
+        margin-top: 0.25rem;
+    }
+
+    .external-login {
+        margin-top: 2rem;
+        padding-top: 2rem;
+        border-top: 1px solid var(--text-color-light);
+    }
+
+    .external-title {
+        color: var(--text-color);
+        text-align: center;
+        margin-bottom: 1rem;
+        font-size: var(--normal-font-size);
+    }
+
+    .btn-external {
+        width: 100%;
+        padding: 0.75rem;
+        background: transparent;
+        color: var(--title-color);
+        border: 2px solid var(--text-color-light);
+        border-radius: 0.5rem;
+        font-size: var(--normal-font-size);
+        cursor: pointer;
+        transition: all 0.3s ease;
+        margin: 0.5rem 0;
+    }
+
+        .btn-external:hover {
+            border-color: var(--first-color);
+            color: var(--first-color);
+        }
+
+    /* Row layout for form fields */
+    .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+    }
+
+    /* Password visibility toggle styles */
+    .password-container {
+        position: relative;
+    }
+
+    .password-toggle {
+        position: absolute;
+        right: 1rem;
+        top: 50%;
+        transform: translateY(-50%);
+        background: none;
+        border: none;
+        color: var(--text-color);
+        cursor: pointer;
+        padding: 0;
+        z-index: 5;
+        transition: color 0.3s ease;
+    }
+
+        .password-toggle:hover {
+            color: var(--first-color);
+        }
+
+        .password-toggle i {
+            font-size: 1.2rem;
+        }
+
+    /* Auth links styling */
+    .auth-links {
+        text-align: center;
+        margin-top: 1rem;
+    }
+
+    .auth-link {
+        color: var(--text-color);
+        text-decoration: none;
+        font-size: var(--small-font-size);
+        transition: color 0.3s ease;
+        display: inline-block;
+        margin: 0.5rem 0;
+    }
+
+        .auth-link:hover {
+            color: var(--first-color);
+        }
+
+
+    /* Background effects */
+    .auth-container::before {
+        content: '';
+        position: absolute;
+        width: 400px;
+        height: 400px;
+        background: var(--first-color);
+        opacity: 0.1;
+        border-radius: 50%;
+        top: -200px;
+        right: -200px;
+        filter: blur(100px);
+    }
+
+    .auth-container::after {
+        content: '';
+        position: absolute;
+        width: 300px;
+        height: 300px;
+        background: var(--first-color);
+        opacity: 0.1;
+        border-radius: 50%;
+        bottom: -150px;
+        left: -150px;
+        filter: blur(80px);
+    }
+</style>
+
+<div class="auth-container">
+    <div class="auth-card">
+        <h1 class="auth-title">
+            <i class="ri-steering-fill" style="color: var(--first-color); margin-right: 0.5rem;"></i>
+            Join Motorak
+        </h1>
+        <p class="auth-subtitle">Create your account and start your journey</p>
+
+        <form id="registerForm" asp-route-returnUrl="@Model.ReturnUrl" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+
+            <div class="form-group">
+                <label asp-for="Input.FullName" class="form-label">
+                    <i class="ri-user-line" style="margin-right: 0.25rem;"></i>
+                    Full Name
+                </label>
+                <input asp-for="Input.FullName" class="form-control" placeholder="Enter your full name" />
+                <span asp-validation-for="Input.FullName" class="text-danger"></span>
+            </div>
+
+            <div class="form-row">
+                <div class="form-floating">
+                    <input asp-for="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder=" " />
+                    <label asp-for="Input.Email" class="form-label">Email Address</label>
+                    <span asp-validation-for="Input.Email" class="text-danger"></span>
+                </div>
+
+                <div class="form-floating">
+                    <input asp-for="Input.PhoneNumber" class="form-control" aria-required="true" placeholder=" " />
+                    <label asp-for="Input.PhoneNumber" class="form-label">Phone Number</label>
+                    <span asp-validation-for="Input.PhoneNumber" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-floating password-container">
+                    <input asp-for="Input.Password" type="password" class="form-control" autocomplete="new-password" aria-required="true" placeholder=" " id="passwordInput" />
+                    <label asp-for="Input.Password" class="form-label">Password</label>
+                    <button type="button" class="password-toggle" onclick="togglePassword('passwordInput', 'eyeIcon1')">
+                        <i class="ri-eye-line" id="eyeIcon1"></i>
+                    </button>
+                    <span asp-validation-for="Input.Password" class="text-danger"></span>
+                </div>
+
+                <div class="form-floating password-container">
+                    <input asp-for="Input.ConfirmPassword" type="password" class="form-control" autocomplete="new-password" aria-required="true" placeholder=" " id="confirmPasswordInput" />
+                    <label asp-for="Input.ConfirmPassword" class="form-label">Confirm Password</label>
+                    <button type="button" class="password-toggle" onclick="togglePassword('confirmPasswordInput', 'eyeIcon2')">
+                        <i class="ri-eye-line" id="eyeIcon2"></i>
+                    </button>
+                    <span asp-validation-for="Input.ConfirmPassword" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">
+                    <i class="ri-user-settings-line" style="margin-right: 0.25rem;"></i>
+                    Select Role
+                </label>
+                <select asp-for="Input.Role" asp-items="@Model.Input.RoleList" class="form-select" onchange="toggleMechanicFields()">
+                    <option value="" disabled selected>Choose your role...</option>
+                </select>
+                <span asp-validation-for="Input.Role" class="text-danger"></span>
+            </div>
+
+            <!-- Mechanic specific fields (initially hidden) -->
+            <div id="mechanicFields" class="form-group" style="display: none;">
+                <label asp-for="Input.WorkHours" class="form-label">
+                    <i class="ri-time-line" style="margin-right: 0.25rem;"></i>
+                    Working Hours
+                </label>
+                <input asp-for="Input.WorkHours" class="form-control" placeholder="e.g., 9:00 AM - 6:00 PM" />
+                <span asp-validation-for="Input.WorkHours" class="text-danger"></span>
+            </div>
+
+            <button id="registerSubmit" type="submit" class="btn-auth">
+                <i class="ri-user-add-line" style="margin-right: 0.5rem;"></i>
+                Create Account
+            </button>
+
+            <div class="auth-links">
+                <p style="color: var(--text-color); margin: 0;">
+                    Already have an account?
+                    <a asp-page="./Login" asp-route-returnUrl="@Model.ReturnUrl" class="auth-link">
+                        <i class="ri-login-circle-line" style="margin-right: 0.25rem;"></i>
+                        Sign in here
+                    </a>
+                </p>
+            </div>
+        </form>
+
+        @{
+            if ((Model.ExternalLogins?.Count ?? 0) > 0)
+            {
+                <div class="external-login">
+                    <h3 class="external-title">Or register with</h3>
+                    <form id="external-account" asp-page="./ExternalLogin" asp-route-returnUrl="@Model.ReturnUrl" method="post">
+                        @foreach (var provider in Model.ExternalLogins!)
+                        {
+                            <button type="submit" class="btn-external" name="provider" value="@provider.Name" title="Log in using your @provider.DisplayName account">
+                                @provider.DisplayName
+                            </button>
+                        }
+                    </form>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+<script>
+    function togglePassword(inputId, iconId) {
+        const passwordInput = document.getElementById(inputId);
+        const eyeIcon = document.getElementById(iconId);
+
+        if (passwordInput.type === 'password') {
+            passwordInput.type = 'text';
+            eyeIcon.className = 'ri-eye-off-line';
+        } else {
+            passwordInput.type = 'password';
+            eyeIcon.className = 'ri-eye-line';
+        }
+    }
+
+    function toggleMechanicFields() {
+        const roleSelect = document.querySelector('select[name="Input.Role"]');
+        const mechanicFields = document.getElementById('mechanicFields');
+
+        if (roleSelect.value === 'Mechanic') {
+            mechanicFields.style.display = 'block';
+        } else {
+            mechanicFields.style.display = 'none';
+        }
+    }
+
+    // Initialize on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        toggleMechanicFields();
+    });
+</script>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
