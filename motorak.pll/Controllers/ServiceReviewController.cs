@@ -16,6 +16,8 @@ namespace Motorak.PLL.Controllers
             _serviceReviewService = serviceReviewService;
         }
 
+        // Public: anyone can view reviews
+        [AllowAnonymous]
         [HttpGet]
         public async Task<IActionResult> Index()
         {
@@ -24,13 +26,15 @@ namespace Motorak.PLL.Controllers
             return View(reviews);
         }
 
+        // Only authenticated users can create a review
+        [Authorize]
         [HttpGet]
         public IActionResult Create()
         {
             return View();
         }
 
-        //[Authorize(Roles = Seed.Role_Admin)]
+        [Authorize]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(CreateServiceReviewVM model)
@@ -44,6 +48,8 @@ namespace Motorak.PLL.Controllers
             return View(model);
         }
 
+        // Only Admin can edit a review
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
@@ -59,6 +65,7 @@ namespace Motorak.PLL.Controllers
             return View(model);
         }
 
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(UpdateServiceReviewVM model)
@@ -74,6 +81,8 @@ namespace Motorak.PLL.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // Only Admin can delete a review
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
@@ -82,6 +91,7 @@ namespace Motorak.PLL.Controllers
             return View(review);
         }
 
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int reviewId)
@@ -92,6 +102,8 @@ namespace Motorak.PLL.Controllers
             return RedirectToAction(nameof(Delete), new { id = reviewId });
         }
 
+        // Public: anyone can view review details
+        [AllowAnonymous]
         [HttpGet]
         public async Task<IActionResult> Details(int id)
         {

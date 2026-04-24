@@ -17,20 +17,22 @@ namespace Motorak.PLL.Controllers
             _serviceService = serviceService;
         }
 
+        // Public: anyone can view list of services
+        [AllowAnonymous]
         [HttpGet]
         public async Task<IActionResult> Index()
         {
             var (status, message, services) = await _serviceService.GetAllServicesAsync();
-
             if (!status)
             {
                 ViewBag.ErrorMessage = message;
                 return View(new List<ServiceDTO>());
             }
-
             return View(services);
         }
 
+        // Public: anyone can view service details
+        [AllowAnonymous]
         [HttpGet]
         public async Task<IActionResult> Details(int id)
         {
@@ -43,12 +45,15 @@ namespace Motorak.PLL.Controllers
             return View(service);
         }
 
+        // Only authenticated users can create a service (e.g., customers)
+        [Authorize]
         [HttpGet]
         public IActionResult Create()
         {
             return View();
         }
 
+        [Authorize]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(CreateServiceVM model)
@@ -65,26 +70,26 @@ namespace Motorak.PLL.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // Only Admin can edit service status (or full update)
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
             var (status, message, service) = await _serviceService.GetServiceByIdAsync(id);
-
             if (!status || service == null)
                 return NotFound(message);
 
-
             var model = new UpdateServiceVM
             {
-                ServiceId = service.ServiceId, 
+                ServiceId = service.ServiceId,
                 RequestDate = service.CreatedDate,
                 Status = service.Status,
                 ServiceType = service.ServiceType
             };
-
             return View(model);
         }
 
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(UpdateServiceVM model)
@@ -101,6 +106,8 @@ namespace Motorak.PLL.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // Only Admin can delete a service
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
@@ -109,6 +116,7 @@ namespace Motorak.PLL.Controllers
             return View(service);
         }
 
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int serviceId)
@@ -120,6 +128,8 @@ namespace Motorak.PLL.Controllers
             ViewBag.Error = message;
             return RedirectToAction(nameof(Delete), new { id = serviceId });
         }
+
+        // Only Mechanics can accept a service request
         [HttpGet]
         [Authorize(Roles = Seed.Role_Mechanic)]
         public async Task<IActionResult> Accept(int id)
@@ -127,7 +137,6 @@ namespace Motorak.PLL.Controllers
             try
             {
                 var (getStatus, getMessage, service) = await _serviceService.GetServiceByIdAsync(id);
-
                 if (!getStatus || service == null)
                 {
                     TempData["ErrorMessage"] = "Service not found.";
@@ -149,7 +158,6 @@ namespace Motorak.PLL.Controllers
                 };
 
                 var (updateStatus, updateMessage) = await _serviceService.UpdateServiceStatusAsync(updateModel);
-
                 if (!updateStatus)
                 {
                     TempData["ErrorMessage"] = updateMessage;
@@ -166,6 +174,7 @@ namespace Motorak.PLL.Controllers
             }
         }
 
+        // Only Mechanics can reject a service request
         [HttpGet]
         [Authorize(Roles = Seed.Role_Mechanic)]
         public async Task<IActionResult> Reject(int id)
@@ -173,7 +182,6 @@ namespace Motorak.PLL.Controllers
             try
             {
                 var (getStatus, getMessage, service) = await _serviceService.GetServiceByIdAsync(id);
-
                 if (!getStatus || service == null)
                 {
                     TempData["ErrorMessage"] = "Service not found.";
@@ -195,7 +203,6 @@ namespace Motorak.PLL.Controllers
                 };
 
                 var (updateStatus, updateMessage) = await _serviceService.UpdateServiceStatusAsync(updateModel);
-
                 if (!updateStatus)
                 {
                     TempData["ErrorMessage"] = updateMessage;
@@ -211,6 +218,5 @@ namespace Motorak.PLL.Controllers
                 return RedirectToAction("Index");
             }
         }
-
     }
 }

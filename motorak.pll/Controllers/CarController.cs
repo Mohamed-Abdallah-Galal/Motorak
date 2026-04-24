@@ -2,8 +2,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Motorak.BLL.ModelVM.Car;
 using Motorak.BLL.Services.Abstractions;
-using Motorak.BLL.Services.Implementations;
 using Motorak.DAl.Repo.Abstractions;
+using Motorak.Utility;
 
 namespace Motorak.PLL.Controllers
 {
@@ -18,7 +18,8 @@ namespace Motorak.PLL.Controllers
             _customerRebo = customerRebo;
         }
 
-        
+        // Public: anyone can view car list
+        [AllowAnonymous]
         [HttpGet]
         public async Task<IActionResult> Index()
         {
@@ -28,48 +29,47 @@ namespace Motorak.PLL.Controllers
                 ViewBag.Error = message;
                 return View("Error");
             }
-
             return View(cars);
         }
 
+        // Public: anyone can view car details
+        [AllowAnonymous]
         [HttpGet]
         public async Task<IActionResult> Details(int id)
         {
             var (status, message, car) = await _carService.GetCarByIdAsync(id);
             if (!status || car == null)
                 return NotFound(message);
-
             return View(car);
         }
 
+        // Only Admin can create a car
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpGet]
-        public IActionResult Create()
-        {
-            return View();
-        }
+        public IActionResult Create() => View();
 
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(CreateCarModel model)
         {
             if (!ModelState.IsValid) return View(model);
-
             var (status, message) = await _carService.CreateCarAsync(model);
             if (!status)
             {
                 ModelState.AddModelError("", message);
                 return View(model);
             }
-
             return RedirectToAction(nameof(Index));
         }
 
+        // Only Admin can edit a car
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
             var (status, message, car) = await _carService.GetCarByIdAsync(id);
             if (!status || car == null) return NotFound();
-
             var editModel = new EditCarModel
             {
                 Id = car.Id,
@@ -83,43 +83,39 @@ namespace Motorak.PLL.Controllers
                 Price = car.Price,
                 Type = car.Type
             };
-
             return View(editModel);
         }
 
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(EditCarModel model)
         {
             if (!ModelState.IsValid) return View(model);
-
             var (status, message) = await _carService.UpdateCarAsync(model);
             if (!status)
             {
                 ModelState.AddModelError("", message);
                 return View(model);
             }
-
             return RedirectToAction(nameof(Index));
         }
 
-
-        [HttpGet]
+        // Only Admin can delete a car (changed from GET to POST for safety)
+        [Authorize(Roles = Seed.Role_Admin)]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int id)
         {
             var (status, message) = await _carService.DeleteCarAsync(id);
-            if (!status)
-            {
-                TempData["Error"] = message;
-                return RedirectToAction(nameof(Index));
-            }
-
-            TempData["Success"] = message;
+            TempData[status ? "Success" : "Error"] = message;
             return RedirectToAction(nameof(Index));
         }
 
+        // Any authenticated user can sell a car (will be linked to their customer profile)
         [Authorize]
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Sell(int carId)
         {
             var userName = User.Identity?.Name;
@@ -135,8 +131,10 @@ namespace Motorak.PLL.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // Any authenticated user can rent a car
         [Authorize]
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Rent(int carId)
         {
             var userName = User.Identity?.Name;
