@@ -402,38 +402,140 @@
         document.addEventListener("DOMContentLoaded", function() {
             const startInput = document.getElementById('StartDate');
             const endInput = document.getElementById('EndDate');
+            const carIdInput = document.getElementById('CarId');
+            const totalPriceInput = document.getElementById('TotalPrice');
+            
             const daysDisplay = document.getElementById('daysDisplay');
             const daysCount = document.getElementById('daysCount');
+            
+            let currentDailyRate = null;
+            let currentDays = 0;
+
+            // Create price hint element (similar to purchase)
+            const priceHint = document.createElement('div');
+            priceHint.id = 'rentPriceHint';
+            priceHint.style.marginTop = '0.5rem';
+            priceHint.style.display = 'none';
+            totalPriceInput.parentNode.appendChild(priceHint);
+
+            function fetchDailyRate() {
+                const carId = carIdInput?.value;
+                if (!carId) {
+                    currentDailyRate = null;
+                    updateMinPrice();
+                    return;
+                }
+                fetch(`@Url.Action("GetDailyRate", "Rent")?id=${carId}`)
+                    .then(response => {
+                        if (!response.ok) throw new Error('Car not found');
+                        return response.json();
+                    })
+                    .then(data => {
+                        currentDailyRate = data.dailyRate;
+                        updateMinPrice();
+                    })
+                    .catch(() => {
+                        currentDailyRate = null;
+                        updateMinPrice();
+                        priceHint.innerHTML = '<span style="color:#f87171;">Car not found</span>';
+                        priceHint.style.display = 'block';
+                    });
+            }
 
             function updateDays() {
                 if (startInput.value && endInput.value) {
                     const s = new Date(startInput.value);
                     const e = new Date(endInput.value);
                     if (e > s) {
-                        const diff = Math.ceil((e - s) / (1000 * 60 * 60 * 24));
-                        daysCount.textContent = diff;
+                        currentDays = Math.ceil((e - s) / (1000 * 60 * 60 * 24));
+                        daysCount.textContent = currentDays;
                         daysDisplay.style.display = 'block';
-                    } else {
-                        daysDisplay.style.display = 'none';
+                        updateMinPrice();
+                        return;
                     }
+                }
+                currentDays = 0;
+                daysDisplay.style.display = 'none';
+                updateMinPrice();
+            }
+
+            function updateMinPrice() {
+                if (currentDailyRate && currentDays > 0) {
+                    const minPrice = currentDailyRate * currentDays;
+                    totalPriceInput.setAttribute('min', minPrice.toFixed(2));
+                    priceHint.innerHTML = `
+                        <span style="background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.25);border-radius:20px;padding:6px 14px;font-size:0.85rem;color:#38bdf8;font-weight:600;">
+                            <i class="bi bi-calculator"></i>&nbsp; Minimum total: $${minPrice.toFixed(2)} ($${currentDailyRate.toFixed(2)}/day × ${currentDays} days)
+                        </span>
+                    `;
+                    priceHint.style.display = 'block';
+                    validateTotalPrice(minPrice);
+                } else {
+                    totalPriceInput.removeAttribute('min');
+                    priceHint.style.display = 'none';
+                    totalPriceInput.style.borderColor = '';
+                    totalPriceInput.style.backgroundColor = '';
                 }
             }
 
+            function validateTotalPrice(minPrice) {
+                const total = parseFloat(totalPriceInput.value);
+                const min = minPrice || parseFloat(totalPriceInput.getAttribute('min'));
+                if (min && !isNaN(total) && total < min) {
+                    totalPriceInput.style.borderColor = '#f87171';
+                    totalPriceInput.style.backgroundColor = 'rgba(248,113,113,0.1)';
+                    let errorSpan = totalPriceInput.parentNode.querySelector('.field-error');
+                    if (!errorSpan) {
+                        errorSpan = document.createElement('span');
+                        errorSpan.className = 'field-error';
+                        totalPriceInput.parentNode.appendChild(errorSpan);
+                    }
+                    errorSpan.textContent = `Total price must be at least $${min.toFixed(2)}`;
+                } else {
+                    totalPriceInput.style.borderColor = '';
+                    totalPriceInput.style.backgroundColor = '';
+                    const errorSpan = totalPriceInput.parentNode.querySelector('.field-error');
+                    if (errorSpan) errorSpan.textContent = '';
+                }
+            }
+
+            // Events
+            carIdInput?.addEventListener('change', fetchDailyRate);
+            carIdInput?.addEventListener('blur', fetchDailyRate);
+            
             startInput?.addEventListener('change', function() {
                 if (this.value) {
                     let minDate = new Date(this.value);
                     minDate.setDate(minDate.getDate() + 1);
                     endInput.min = minDate.toISOString().split('T')[0];
-
                     if (endInput.value && new Date(endInput.value) <= new Date(this.value)) {
                         endInput.value = endInput.min;
                     }
                 }
                 updateDays();
             });
-
+            
             endInput?.addEventListener('change', updateDays);
-            updateDays(); // Initial check
+            totalPriceInput?.addEventListener('input', function() {
+                const min = parseFloat(totalPriceInput.getAttribute('min'));
+                validateTotalPrice(min);
+            });
+
+            // Form submit guard
+            document.querySelector('form')?.addEventListener('submit', function(e) {
+                const min = parseFloat(totalPriceInput.getAttribute('min'));
+                const total = parseFloat(totalPriceInput.value);
+                if (min && (!total || total < min)) {
+                    e.preventDefault();
+                    alert(`Total price must be at least $${min.toFixed(2)}`);
+                    totalPriceInput.focus();
+                    return false;
+                }
+            });
+
+            // Initial fetch if carId pre-filled
+            if (carIdInput?.value) fetchDailyRate();
+            updateDays();
         });
     </script>
 }

@@ -1,4 +1,5 @@
 using Hangfire;
+using Hangfire.Dashboard;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Localization;
@@ -37,12 +38,16 @@ namespace motorak.pll
         {
             var builder = WebApplication.CreateBuilder(args);
 
+            // ==========================================================
+            // 1. DATABASE CONTEXT
+            // ==========================================================
             var connectionString = builder.Configuration.GetConnectionString("defaultConnection");
             builder.Services.AddDbContext<MotorakDbContext>(options =>
                 options.UseSqlServer(connectionString));
 
-            
-
+            // ==========================================================
+            // 2. IDENTITY (User & Roles)
+            // ==========================================================
             builder.Services.AddIdentity<User, IdentityRole>(options =>
             {
                 options.SignIn.RequireConfirmedAccount = false;
@@ -53,9 +58,7 @@ namespace motorak.pll
                 options.Password.RequireUppercase = true;
                 options.Password.RequiredLength = 8;
                 options.Password.RequiredUniqueChars = 1;
-
                 options.User.RequireUniqueEmail = true;
-
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(30);
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.AllowedForNewUsers = true;
@@ -64,6 +67,9 @@ namespace motorak.pll
             .AddDefaultTokenProviders()
             .AddDefaultUI();
 
+            // ==========================================================
+            // 3. SESSION & HTTP CONTEXT
+            // ==========================================================
             builder.Services.AddDistributedMemoryCache();
             builder.Services.AddSession(options =>
             {
@@ -72,8 +78,11 @@ namespace motorak.pll
                 options.Cookie.IsEssential = true;
                 options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             });
-            builder.Services.AddHttpContextAccessor();
+            builder.Services.AddHttpContextAccessor(); // only once
 
+            // ==========================================================
+            // 4. COOKIE AUTHENTICATION SETTINGS
+            // ==========================================================
             builder.Services.ConfigureApplicationCookie(options =>
             {
                 options.LoginPath = "/Identity/Account/Login";
@@ -85,21 +94,27 @@ namespace motorak.pll
                 options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             });
 
-            builder.Services.AddHttpContextAccessor();
             builder.Services.AddRazorPages();
 
-            //emailsender
-            builder.Services.AddTransient<IEmailSender, EmailSender>();
+            // ==========================================================
+            // 5. EMAIL SENDER (for Identity)
+            // ==========================================================
+            builder.Services.AddTransient<IEmailSender, DummyEmailSender>();
 
-            // Add services to the container.
-            builder.Services.AddControllersWithViews().AddViewLocalization(LanguageViewLocationExpanderFormat.Suffix)
-            .AddDataAnnotationsLocalization(options =>
-            {
-                options.DataAnnotationLocalizerProvider = (type, factory) =>
-                    factory.Create(typeof(SharedResource));
-            }); ;
+            // ==========================================================
+            // 6. MVC + LOCALIZATION
+            // ==========================================================
+            builder.Services.AddControllersWithViews()
+                .AddViewLocalization(LanguageViewLocationExpanderFormat.Suffix)
+                .AddDataAnnotationsLocalization(options =>
+                {
+                    options.DataAnnotationLocalizerProvider = (type, factory) =>
+                        factory.Create(typeof(SharedResource));
+                });
 
-            //Repos
+            // ==========================================================
+            // 7. REPOSITORIES (DAL)
+            // ==========================================================
             builder.Services.AddScoped<ICarRebo, CarRebo>();
             builder.Services.AddScoped<ICustomerRebo, CustomerRebo>();
             builder.Services.AddScoped<IMechanicRebo, MechanicRebo>();
@@ -108,9 +123,11 @@ namespace motorak.pll
             builder.Services.AddScoped<IRentRepo, RentRepo>();
             builder.Services.AddScoped<IServiceReviewRepo, ServiceReviewRepo>();
             builder.Services.AddScoped<IServiceRepo, ServiceRepo>();
-            builder.Services.AddScoped<ICartRepo,CartRepo>();
+            builder.Services.AddScoped<ICartRepo, CartRepo>();
 
-            //Services
+            // ==========================================================
+            // 8. SERVICES (BLL)
+            // ==========================================================
             builder.Services.AddScoped<ICarServicecs, CarService>();
             builder.Services.AddScoped<ICustomerService, CustomerService>();
             builder.Services.AddScoped<IMechanicService, MechanicService>();
@@ -122,10 +139,15 @@ namespace motorak.pll
             builder.Services.AddScoped<ICartService, CartService>();
             builder.Services.AddScoped<IReminderService, ReminderService>();
 
+            // ==========================================================
+            // 9. HANGFIRE (Background jobs)
+            // ==========================================================
             builder.Services.AddHangfire(x => x.UseSqlServerStorage(connectionString));
             builder.Services.AddHangfireServer();
 
-
+            // ==========================================================
+            // 10. AUTOMAPPER
+            // ==========================================================
             builder.Services.AddAutoMapper(cfg =>
             {
                 cfg.AddProfile(new CarProfile());
@@ -137,22 +159,40 @@ namespace motorak.pll
                 cfg.AddProfile(new CartProfile());
             });
 
-            builder.Services.AddAuthentication()
-            .AddGoogle(options =>
-            {
-                options.ClientId = "367275960270-k61vvo1n6opfak2b94km9ki769d23o90.apps.googleusercontent.com";
-                options.ClientSecret = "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";
-            });
-            builder.Services.AddAuthentication()
-            .AddFacebook(options =>
-            {
-                options.AppId = "866662105870365";
-                options.AppSecret = "1273d4869397bd9f897cc371af7cc752";
-            });
+            // ==========================================================
+            // 11. EXTERNAL LOGIN (Google & Facebook) - SECURE FROM appsettings.json
+            // ==========================================================
+            var authenticationBuilder = builder.Services.AddAuthentication();
 
+            // Google OAuth
+            var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
+            var googleSecret = builder.Configuration["Authentication:Google:ClientSecret"];
+            if (!string.IsNullOrEmpty(googleClientId) && !string.IsNullOrEmpty(googleSecret))
+            {
+                authenticationBuilder.AddGoogle(options =>
+                {
+                    options.ClientId = googleClientId;
+                    options.ClientSecret = googleSecret;
+                });
+            }
+
+            // Facebook OAuth
+            var fbAppId = builder.Configuration["Authentication:Facebook:AppId"];
+            var fbSecret = builder.Configuration["Authentication:Facebook:AppSecret"];
+            if (!string.IsNullOrEmpty(fbAppId) && !string.IsNullOrEmpty(fbSecret))
+            {
+                authenticationBuilder.AddFacebook(options =>
+                {
+                    options.AppId = fbAppId;
+                    options.AppSecret = fbSecret;
+                });
+            }
 
             var app = builder.Build();
 
+            // ==========================================================
+            // 12. DATABASE SEEDING (Roles + initial data)
+            // ==========================================================
             using (var scope = app.Services.CreateScope())
             {
                 var services = scope.ServiceProvider;
@@ -163,9 +203,7 @@ namespace motorak.pll
                     var userManager = services.GetRequiredService<UserManager<User>>();
 
                     await context.Database.EnsureCreatedAsync();
-
                     await SeedRoles(roleManager);
-
                     await DbSeeder.SeedAsync(context);
                 }
                 catch (Exception ex)
@@ -175,36 +213,32 @@ namespace motorak.pll
                 }
             }
 
-
-            // Configure the HTTP request pipeline.
+            // ==========================================================
+            // 13. MIDDLEWARE PIPELINE
+            // ==========================================================
             if (!app.Environment.IsDevelopment())
             {
                 app.UseExceptionHandler("/Home/Error");
-                // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
 
             app.UseHttpsRedirection();
             app.UseStaticFiles();
-
             app.UseRouting();
-
-            app.UseAuthentication();
+            app.UseAuthentication(); // Must come before Authorization
             app.UseAuthorization();
-
             app.UseSession();
 
             app.MapRazorPages();
-
             app.MapControllerRoute(
                 name: "default",
                 pattern: "{controller=Home}/{action=Index}/{id?}");
 
+            // Localization (Arabic/English)
             var supportedCultures = new[] {
-                      new CultureInfo("ar-EG"),
-                      new CultureInfo("en-US"),
-                };
-
+                new CultureInfo("ar-EG"),
+                new CultureInfo("en-US"),
+            };
             app.UseRequestLocalization(new RequestLocalizationOptions
             {
                 DefaultRequestCulture = new RequestCulture("en-US"),
@@ -212,31 +246,45 @@ namespace motorak.pll
                 SupportedUICultures = supportedCultures,
                 RequestCultureProviders = new List<IRequestCultureProvider>
                 {
-                new QueryStringRequestCultureProvider(),
-                new CookieRequestCultureProvider()
+                    new QueryStringRequestCultureProvider(),
+                    new CookieRequestCultureProvider()
                 }
             });
 
-            
+            // ==========================================================
+            // 14. HANGFIRE DASHBOARD - SECURED (Admin only)
+            // ==========================================================
+            app.UseHangfireDashboard("/Mustafa", new DashboardOptions
+            {
+                Authorization = new[] { new HangfireAuthorizationFilter() }
+            });
 
-            app.UseHangfireDashboard("/Mustafa");
-            RecurringJob.AddOrUpdate<ReminderService>(
-                            x => x.ShowReminder(),
-                            Cron.Minutely);
+            RecurringJob.AddOrUpdate<ReminderService>(x => x.ShowReminder(), Cron.Minutely);
             app.Run();
         }
 
+        // Helper to seed default roles
         private static async Task SeedRoles(RoleManager<IdentityRole> roleManager)
         {
             string[] roles = { Seed.Role_Admin, Seed.Role_Customer, Seed.Role_Mechanic };
-
             foreach (var role in roles)
             {
                 if (!await roleManager.RoleExistsAsync(role))
-                {
                     await roleManager.CreateAsync(new IdentityRole(role));
-                }
             }
+        }
+    }
+
+    // ==========================================================
+    // Custom Hangfire Authorization Filter - only Admins can access dashboard
+    // ==========================================================
+    public class HangfireAuthorizationFilter : IDashboardAuthorizationFilter
+    {
+        public bool Authorize(DashboardContext context)
+        {
+            var httpContext = context.GetHttpContext();
+            return httpContext.User.Identity?.IsAuthenticated == true &&
+                   httpContext.User.IsInRole(Seed.Role_Admin);
         }
     }
 }

@@ -239,5 +239,12 @@ namespace Motorak.PLL.Controllers
 
             return View(myRentals);
         }
+        [HttpGet]
+        public async Task<IActionResult> GetDailyRate(int id)
+        {
+            var dailyRate = await _service.GetDailyRateAsync(id);
+            if (!dailyRate.HasValue) return NotFound();
+            return Ok(new { dailyRate = dailyRate.Value });
+        }
     }
 }

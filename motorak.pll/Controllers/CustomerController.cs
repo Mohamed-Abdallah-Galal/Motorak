@@ -1,17 +1,8 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
 using Motorak.BLL.ModelVM.Customer;
 using Motorak.BLL.Services.Abstractions;
-using Motorak.BLL.Services.Implementations;
-using motorak.DAL.DataBase;
-using Motorak.DAL.Entites;
-using Motorak.DAL.Enums.SeviceEnums;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+using Motorak.Utility;
 
 namespace Motorak.PLL.Controllers
 {
@@ -23,8 +14,8 @@ namespace Motorak.PLL.Controllers
             _customerService = customerService;
         }
 
-        
-        //[Authorize(Roles = "Admin")]
+        // Only Admin can list all customers
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpGet]
         public async Task<IActionResult> Index()
         {
@@ -37,7 +28,9 @@ namespace Motorak.PLL.Controllers
             return View(customers);
         }
 
-        
+        // Any authenticated user can view a customer's details
+        // (In real app you might restrict to the same user, but this is basic)
+        [Authorize]
         public async Task<IActionResult> CustomerDetails(int id)
         {
             var (status, message, customer) = await _customerService.GetCustomerByIdAsync(id);
@@ -49,30 +42,28 @@ namespace Motorak.PLL.Controllers
             return View(customer);
         }
 
-        
+        // Only Admin can create a new customer (usually through registration, but kept for admin)
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpGet]
-        public IActionResult Create()
-        {
-            return View();
-        }
+        public IActionResult Create() => View();
 
-
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(CreateCustomerModel model)
         {
             if (!ModelState.IsValid) return View(model);
-
             var (status, message) = await _customerService.CreateCustomerAsync(model);
             if (!status)
             {
                 ModelState.AddModelError("", message);
                 return View(model);
             }
-
             return RedirectToAction(nameof(Index));
         }
 
+        // Only Admin can edit a customer (simplified for basic security)
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
@@ -82,13 +73,11 @@ namespace Motorak.PLL.Controllers
                 ViewBag.Error = message;
                 return View(message);
             }
-
             if (customer.IsDeleted)
             {
                 ViewBag.Error = "This customer has been deleted.";
                 return View("Customer Deleted");
             }
-
             var model = new EditCustomerModel
             {
                 Id = customer.Id,
@@ -98,23 +87,23 @@ namespace Motorak.PLL.Controllers
             return View(model);
         }
 
-
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(EditCustomerModel model)
         {
             if (!ModelState.IsValid) return View(model);
-
             var (status, message) = await _customerService.EditCustomerAsync(model);
             if (!status)
             {
                 ModelState.AddModelError("", message);
                 return View(model);
             }
-
             return RedirectToAction(nameof(Index));
         }
-        
+
+        // Only Admin can delete a customer
+        [Authorize(Roles = Seed.Role_Admin)]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int id)
@@ -125,11 +114,8 @@ namespace Motorak.PLL.Controllers
                 TempData["Error"] = "Could not delete Customer.";
                 return RedirectToAction(nameof(Index));
             }
-
             TempData["Success"] = "Customer Deleted Successfully";
             return RedirectToAction(nameof(Index));
-
         }
-
     }
 }
