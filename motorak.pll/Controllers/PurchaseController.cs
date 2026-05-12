@@ -6,6 +6,7 @@ using motorak.DAL.DataBase;
 using Motorak.BLL.ModelVM.Purchases;
 using Motorak.BLL.Services.Abstractions;
 using Motorak.BLL.Services.Implementations;
+using Motorak.DAl.Repo.Abstractions;
 using System.Security.Claims;
 
 
@@ -166,6 +167,13 @@ namespace Motorak.PLL.Controllers
             {
                 return NotFound();
             }
+        }
+        [HttpGet]
+        public async Task<IActionResult> GetCarPrice(int id)
+        {
+            var price = await _service.GetCarPriceAsync(id);
+            if (!price.HasValue) return NotFound();
+            return Ok(new { price = price.Value });
         }
     }
 }

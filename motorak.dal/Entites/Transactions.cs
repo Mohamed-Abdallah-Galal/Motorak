@@ -17,7 +17,7 @@ namespace motorak.dal.Entities
         public string CreatedBy { get;  set; } = "System";
 
         public DateTime? UpdatedAt { get; private set; }
-        public string? UpdatedBy { get;  set; }  // ← changed to protected
+        public string? UpdatedBy { get;  set; }  
 
         public bool IsDeleted { get; private set; }
         public DateTime? DeletedAt { get; private set; }

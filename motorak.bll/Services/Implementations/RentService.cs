@@ -66,6 +66,19 @@ namespace Motorak.BLL.Services.Implementations
             if (!isAvailable)
                 throw new InvalidOperationException("Car is not available for the selected dates.");
 
+
+            // Calculate number of days
+            int rentalDays = (dto.EndDate - dto.StartDate).Days;
+
+            // Expected minimum price
+            decimal expectedMinPrice = (decimal)(car.DailyRentPrice * rentalDays);
+
+            // Customer must pay enough (not less than expected)
+            if (dto.TotalPrice < expectedMinPrice)
+            {
+                throw new InvalidOperationException($"Total price ({dto.TotalPrice}) is less than the minimum required ({expectedMinPrice}) for {rentalDays} days.");
+            }
+
             // Create rent WITHOUT customer validation here
             // The ownership check should be done in the controller
             var rent = new Rent(dto.StartDate, dto.EndDate, dto.PaymentMethod, dto.TotalPrice, dto.CustomerId, dto.CarId);
@@ -102,6 +115,11 @@ namespace Motorak.BLL.Services.Implementations
             //    throw new UnauthorizedAccessException("Only administrators can delete rentals.");
 
             await _repo.DeleteAsync(id);
+        }
+        public async Task<decimal?> GetDailyRateAsync(int carId)
+        {
+            var car = await _carRepo.GetByIdAsync(carId);
+            return car?.DailyRentPrice;
         }
 
         private bool IsAdmin()

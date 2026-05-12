@@ -1,6 +1,8 @@
 ﻿using AutoMapper;
+using motorak.dal.Entites;
 using Motorak.BLL.ModelVM.Purchases;
 using Motorak.BLL.Services.Abstractions;
+using Motorak.DAl.Repo.Abstractions;
 using Motorak.DAL.Entities;
 using Motorak.DAL.Repo.Abstractions;
 
@@ -10,11 +12,13 @@ namespace Motorak.BLL.Services.Implementations
     {
         private readonly IPurchaseRepo _repo;
         private readonly IMapper _mapper;
+        private readonly ICarRebo _carRebo;
 
-        public PurchaseService(IPurchaseRepo repo, IMapper mapper)
+        public PurchaseService(IPurchaseRepo repo, IMapper mapper,ICarRebo carRebo)
         {
             _repo = repo;
             _mapper = mapper;
+            _carRebo = carRebo;
         }
 
         public async Task<List<PurchaseReadDto>> GetAllAsync()
@@ -31,6 +35,17 @@ namespace Motorak.BLL.Services.Implementations
 
         public async Task<int> CreateAsync(PurchaseCreateDto dto)
         {
+            var car = await _carRebo.GetByIdAsync(dto.CarId);
+            if (car == null)
+            {
+                throw new InvalidOperationException($"Car with ID {dto.CarId} not found.");
+            }
+
+            if (dto.TotalPrice < car.Price)
+            {
+                throw new InvalidOperationException($"Total price ({dto.TotalPrice}) is less than the required price ({car.Price}) for {car.Model}.");
+            }
+
             var purchase = new Purchase(dto.SellerName, dto.PaymentMethod, dto.TotalPrice, dto.CustomerId, dto.CarId);
             await _repo.AddAsync(purchase);
             return purchase.Id;
@@ -45,7 +60,12 @@ namespace Motorak.BLL.Services.Implementations
             existing.UpdateTransaction(dto.PaymentMethod, dto.TotalPrice, dto.Status);
             await _repo.UpdateAsync(existing);
         }
-
+        // In PurchaseService.cs
+        public async Task<decimal?> GetCarPriceAsync(int carId)
+        {
+            var car = await _carRebo.GetByIdAsync(carId);
+            return car?.Price;
+        }
         public async Task DeleteAsync(int id)
         {
             await _repo.DeleteAsync(id);

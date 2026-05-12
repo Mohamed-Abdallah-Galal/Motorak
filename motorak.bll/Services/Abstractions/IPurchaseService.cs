@@ -9,5 +9,6 @@ namespace Motorak.BLL.Services.Abstractions
         Task<int> CreateAsync(PurchaseCreateDto dto);
         Task UpdateAsync(PurchaseUpdateDto dto);
         Task DeleteAsync(int id);
+        Task<decimal?> GetCarPriceAsync(int carId);
     }
 }

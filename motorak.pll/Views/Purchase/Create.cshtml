@@ -432,9 +432,17 @@
 
                         <div class="field-group">
                             <label class="field-label" asp-for="Status">Status</label>
-                            <select class="field-select" asp-for="Status" asp-items="Html.GetEnumSelectList<Motorak.DAL.Enums.TransactionEnums.TransactionStatus>()">
-                                <option value="">— Select status —</option>
-                            </select>
+                            @if (User.IsInRole("Admin"))
+                            {
+                                <select class="field-select" asp-for="Status" asp-items="Html.GetEnumSelectList<Motorak.DAL.Enums.TransactionEnums.TransactionStatus>()">
+                                    <option value="">— Select status —</option>
+                                </select>
+                            }
+                            else
+                            {
+                                <input type="hidden" asp-for="Status" />
+                                <input type="text" class="field-input" value="Pending" readonly disabled />
+                            }
                             <span asp-validation-for="Status" class="field-error"></span>
                         </div>
                     </div>
@@ -453,4 +461,113 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const carIdInput = document.getElementById('CarId');
+            const totalPriceInput = document.getElementById('TotalPrice');
+            
+            // Create hint element for price display
+            const priceHint = document.createElement('div');
+            priceHint.id = 'priceHint';
+            priceHint.style.marginTop = '0.5rem';
+            priceHint.style.display = 'none';
+            totalPriceInput.parentNode.appendChild(priceHint);
+
+            function fetchAndValidateCarPrice() {
+                const carId = carIdInput?.value;
+                
+                if (!carId) {
+                    priceHint.style.display = 'none';
+                    priceHint.innerHTML = '';
+                    totalPriceInput.removeAttribute('min');
+                    return;
+                }
+
+                // Show loading state
+                priceHint.style.display = 'block';
+                priceHint.innerHTML = '<span style="color: #fbbf24;"><i class="bi bi-hourglass-split"></i> Loading car price...</span>';
+
+                fetch(`@Url.Action("GetCarPrice", "Purchase")?id=${carId}`)
+                    .then(response => {
+                        if (!response.ok) throw new Error('Car not found');
+                        return response.json();
+                    })
+                    .then(data => {
+                        const minPrice = data.price;
+                        totalPriceInput.setAttribute('min', minPrice);
+                        
+                        // Display hint with minimum price
+                        priceHint.innerHTML = `
+                            <span style="background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.25);border-radius:20px;padding:6px 14px;font-size:0.85rem;color:#fbbf24;font-weight:600;">
+                                <i class="bi bi-info-circle"></i>&nbsp; Minimum required: $${minPrice.toFixed(2)}
+                            </span>
+                        `;
+                        priceHint.style.display = 'block';
+                        
+                        // Validate current total price
+                        validateTotalPrice(minPrice);
+                    })
+                    .catch(error => {
+                        priceHint.innerHTML = `
+                            <span style="color:#f87171;">
+                                <i class="bi bi-exclamation-triangle"></i>&nbsp; ${error.message}
+                            </span>
+                        `;
+                        priceHint.style.display = 'block';
+                        totalPriceInput.removeAttribute('min');
+                    });
+            }
+
+            function validateTotalPrice(minPrice) {
+                const total = parseFloat(totalPriceInput.value);
+                const min = minPrice || parseFloat(totalPriceInput.getAttribute('min'));
+                
+                if (min && !isNaN(total) && total < min) {
+                    totalPriceInput.style.borderColor = '#f87171';
+                    totalPriceInput.style.backgroundColor = 'rgba(248,113,113,0.1)';
+                    
+                    // Add/update error message
+                    let errorSpan = totalPriceInput.parentNode.querySelector('.field-error');
+                    if (!errorSpan) {
+                        errorSpan = document.createElement('span');
+                        errorSpan.className = 'field-error';
+                        totalPriceInput.parentNode.appendChild(errorSpan);
+                    }
+                    errorSpan.textContent = `Total price must be at least $${min.toFixed(2)}`;
+                } else {
+                    totalPriceInput.style.borderColor = '';
+                    totalPriceInput.style.backgroundColor = '';
+                    const errorSpan = totalPriceInput.parentNode.querySelector('.field-error');
+                    if (errorSpan) errorSpan.textContent = '';
+                }
+            }
+
+            // Event listeners
+            carIdInput?.addEventListener('change', fetchAndValidateCarPrice);
+            carIdInput?.addEventListener('blur', fetchAndValidateCarPrice);
+            
+            totalPriceInput?.addEventListener('input', function() {
+                const min = parseFloat(totalPriceInput.getAttribute('min'));
+                validateTotalPrice(min);
+            });
+
+            // Form submit validation
+            document.querySelector('form')?.addEventListener('submit', function(e) {
+                const min = parseFloat(totalPriceInput.getAttribute('min'));
+                const total = parseFloat(totalPriceInput.value);
+                
+                if (min && (!total || total < min)) {
+                    e.preventDefault();
+                    alert(`Total price must be at least $${min.toFixed(2)}`);
+                    totalPriceInput.focus();
+                    return false;
+                }
+            });
+
+            // If CarId is pre-filled (e.g., from query string), validate on load
+            if (carIdInput?.value) {
+                fetchAndValidateCarPrice();
+            }
+        });
+    </script>
 }
